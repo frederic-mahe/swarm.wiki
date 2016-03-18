@@ -6,7 +6,6 @@ I intend to keep that page in sync with my own work, and to update it when new s
 
 # Requirements and dependencies
 
-You will need to install [vsearch](https://github.com/torognes/vsearch), [cutadapt]() and [swarm](https://github.com/torognes/swarm).
+You will need to install [vsearch](https://github.com/torognes/vsearch), [cutadapt](https://github.com/marcelm/cutadapt/) and [swarm](https://github.com/torognes/swarm).
 
-python 2.7 (not tested with python 3) and a modern shell. MacOS users beware, Apple's Terminal provides an old version of bash (version 3). I'll try not to use bash version 4 specific code, but I might accidentally do it. 
-
+You will also need `python 2.7` (not tested with python 3) and a recent version of `bash`. MacOS users beware, Apple's Terminal provides an old version of `bash` (version 3). I'll try not to use `bash` version 4 specific code, but I might accidentally do it. 
