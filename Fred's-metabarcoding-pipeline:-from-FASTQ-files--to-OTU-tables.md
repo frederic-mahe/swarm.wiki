@@ -4,17 +4,17 @@ Please feel free to comment or to contact me to discuss the different steps of t
 
 I intend to keep that page in sync with my own work, and to update it when new software versions or new publications rock the metabarcoding world. For example future `vsearch` improvements (e.g., [the ability to read from pipes](https://github.com/torognes/vsearch/issues/39)) might simplify the pipeline by eliminating the need for temporary files.
 
-# Requirements and dependencies
+## Requirements and dependencies
 
 You will need to install [vsearch](https://github.com/torognes/vsearch), [cutadapt](https://github.com/marcelm/cutadapt/) and [swarm](https://github.com/torognes/swarm).
 
 You will also need `python 2.7` (not tested with python 3) and a recent version of `bash`. MacOS users beware, Apple's Terminal provides an old version of `bash` (version 3). I'll try not to use `bash` version 4 specific code, but I might accidentally do it.
 
-# Environmental study
+## Environmental study
 
 You will also need metabarcoding data. We are going to work with an Illumina HiSeq dataset of environmental sequences amplified from 29 samples, using the following rRNA 18S primers: FORWARD `5'-CCCTGCCHTTTGTACACAC-3'` and REVERSE `5'-GTAGGTGAACCTGCRGAAGG-3'`. The sequencing company sent us two fastq files: `R1.fq` and `R2.fq`.
 
-# Merge paired-reads
+## Merge paired-reads
 
 The very first step is to check the [encoding of the fastq files](https://en.wikipedia.org/wiki/FASTQ_format#Encoding) with `vsearch`:
 ```sh
@@ -55,7 +55,7 @@ OUTPUT="coolproject.assembled.fastq"
 ```
 The percentage of assembled pairs is appr. 90%. Good.
 
-# Demultiplexing, primer clipping, sample dereplication and quality extraction
+## Demultiplexing, primer clipping, sample dereplication and quality extraction
 
 Remember that our assembled fastq files contains data from 29 samples. We are going to separate them, an operation known as demultiplexing. In order to do that, we need a file `tags.list` listing our sample names and tag sequences:
 ```
@@ -173,16 +173,15 @@ e5cb168b1f6cc422278eea9166e7399967d729f7	0.0025	32
 ...
 ```
 
-# Global dereplication, clustering and chimera detection
+## Global dereplication, clustering and chimera detection
+
+We pool the 29 fasta files (one per sample) and we dereplicate the sequences with `vsearch`. The dereplicated dataset is clusterized by `swarm`, and the OTU representatives are passed to `vsearch` to detect chimeras.
 
 ```sh
-# kl
-cd /scratch/mahe/projects/Swiss_forests/data2/
-
-VSEARCH="/scratch/mahe/bin/vsearch/bin/vsearch"
-SWARM="/scratch/mahe/bin/swarm/bin/swarm"
+VSEARCH=$(which vsearch)
+SWARM=$(which swarm)
 TMP_FASTA=$(mktemp --tmpdir=".")
-FINAL_FASTA="swiss_forests_V9_29_samples.fas"
+FINAL_FASTA="coolproject_29_samples.fas"
 
 # Pool sequences
 cat S[0-9][0-9]*.fas > "${TMP_FASTA}"
@@ -218,3 +217,25 @@ UCHIME=${REPRESENTATIVES/.fas/.uchime}
 "${VSEARCH}" --uchime_denovo "${REPRESENTATIVES}" \
              --uchimeout "${UCHIME}"
 ```
+
+At that point, the files obtained can be used to build an OTU table. One piece is missing though, the taxonomic assignment of our environmental sequences.
+
+## Taxonomic assignment
+
+To get the most of your metabarcoding data, it is recommended to assign your sequences to a taxa. If you have a set of reference sequences for your marker, you can perform a sort-of *in silico* PCR to extract reference fragments. You can use cutadapt and your forward and reverse primers to trim the reference sequences. Once the reference dataset is ready, you can use vsearch and a python script to produce a last-common ancestor assignment table. The whole procedure is described [here](https://github.com/frederic-mahe/stampa).
+
+If for some reason, you don't have taxonomic assignment results, you can create a fake one like this:
+```sh
+grep "^>" coolproject_29_samples_1f_representatives.fas | \
+   sed 's/^>// ; s/;size=/\t/ ; s/;$/\t100.0\tNA/' > coolproject_29_samples_1f_representatives.results
+```
+
+## Build the OTU table
+
+Now, we can merge the taxonomic assignment results, the clustering results, the quality values, the chimera detection results and the OTU occurrences in each samples. The output will be a big table.
+
+
+
+## Filter the OTU table
+
+
