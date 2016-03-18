@@ -1,3 +1,4 @@
 * [Requirements & dependencies](https://github.com/frederic-mahe/swarm/wiki/Fred's-metabarcoding-pipeline:-from-FASTQ-files--to-OTU-tables#requirements-and-dependencies)
 * [Environmental study](https://github.com/frederic-mahe/swarm/wiki/Fred's-metabarcoding-pipeline:-from-FASTQ-files--to-OTU-tables#environmental-study)
 * [Merge paired-reads](https://github.com/frederic-mahe/swarm/wiki/Fred's-metabarcoding-pipeline:-from-FASTQ-files--to-OTU-tables#merge-paired-reads)
+*[Demultiplexing](https://github.com/frederic-mahe/swarm/wiki/Fred's-metabarcoding-pipeline:-from-FASTQ-files--to-OTU-tables#demultiplexing-primer-clipping-sample-dereplication-and-quality-extraction)
