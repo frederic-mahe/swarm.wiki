@@ -542,7 +542,7 @@ The OTU table starts with the following columns:
 * 12.  taxonomy (taxonomic assignment of the OTU representative)
 * 13.  references (reference sequences closest to the OTU representative)
 
-The rest of the columns represent OTU abundances in each sample. Let's filter our results by taxonomic assignment, OTU size, quality and chimeric status:
+The rest of the columns represent OTU abundances in each sample. Let's filter our results by taxonomic assignment, OTU size or spread, quality and chimeric status:
 ```sh
 TABLE="coolproject_29_samples.OTU.table"
 FILTERED="${TABLE/.table/.filtered.table}"
@@ -552,4 +552,6 @@ head -n 1 "${TABLE}" > "${FILTERED}"
 grep "${MY_FAVORITE_TAXA}" "${TABLE}" | \
     awk '$7 == "N" && $9 <= 0.0002 && ($2 >= 3 || $8 >= 2)' >> "${FILTERED}"
 ```
-The table concentrates a lot of information, so feel free to go crazy with the filtering parameters.
+The table concentrates a lot of information, so feel free to go crazy with the filtering parameters. From there, I usually load the table in `R` and use `vegan` or other packages to analyze my results.
+
+That's it. This is how I prepare metabarcoding data with vsearch, cutadapt and swarm. Again, feel free to comment or email me if the above steps are not clear enough.
