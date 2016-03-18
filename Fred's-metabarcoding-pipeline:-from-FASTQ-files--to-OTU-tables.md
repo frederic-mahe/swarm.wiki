@@ -1,5 +1,7 @@
 Welcome! This wiki will present a complete example of metabarcoding pipeline, or at least my version of it.
 
+You can navigate the different steps using the sidebar on the right.
+
 Please feel free to comment or to contact me to discuss the different steps of the pipeline. Sequencing technologies change rapidly and the metabarcoding community is still far from having established a set of good practices for OTU picking. We should definitively have an open discussion about it.
 
 I intend to keep that page in sync with my own work, and to update it when new software versions or new publications rock the metabarcoding world. For example future `vsearch` improvements (e.g., [the ability to read from pipes](https://github.com/torognes/vsearch/issues/39)) might simplify the pipeline by eliminating the need for temporary files.
@@ -554,4 +556,4 @@ grep "${MY_FAVORITE_TAXA}" "${TABLE}" | \
 ```
 The table concentrates a lot of information, so feel free to go crazy with the filtering parameters. From there, I usually load the table in `R` and use `vegan` or other packages to analyze my results.
 
-That's it. This is how I prepare metabarcoding data with vsearch, cutadapt and swarm. Again, feel free to comment or email me if the above steps are not clear enough.
+That's it. This is how I prepare metabarcoding data with vsearch, cutadapt and swarm. Again, feel free to comment or email me if the above steps are too cursory.
