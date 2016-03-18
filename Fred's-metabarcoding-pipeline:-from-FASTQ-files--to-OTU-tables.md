@@ -224,18 +224,332 @@ At that point, the files obtained can be used to build an OTU table. One piece i
 
 To get the most of your metabarcoding data, it is recommended to assign your sequences to a taxa. If you have a set of reference sequences for your marker, you can perform a sort-of *in silico* PCR to extract reference fragments. You can use cutadapt and your forward and reverse primers to trim the reference sequences. Once the reference dataset is ready, you can use vsearch and a python script to produce a last-common ancestor assignment table. The whole procedure is described [here](https://github.com/frederic-mahe/stampa).
 
-If for some reason, you don't have taxonomic assignment results, you can create a fake one like this:
+If for some reason, you don't have taxonomic assignment results, you can create a fake table like this:
 ```sh
 grep "^>" coolproject_29_samples_1f_representatives.fas | \
-   sed 's/^>// ; s/;size=/\t/ ; s/;$/\t100.0\tNA/' > coolproject_29_samples_1f_representatives.results
+   sed 's/^>// ; s/;size=/\t/ ; s/;$/\t100.0\tNA\tNA/' > coolproject_29_samples_1f_representatives.results
 ```
 
 ## Build the OTU table
 
-Now, we can merge the taxonomic assignment results, the clustering results, the quality values, the chimera detection results and the OTU occurrences in each samples. The output will be a big table.
+Now, we can merge the taxonomic assignment results, the clustering results, the quality values, the chimera detection results and the OTU occurrences in each samples. The output will be a big table:
+```sh
+FASTA="coolproject_29_samples.fas"
+SCRIPT="OTU_contingency_table.py"
+STATS="${FASTA/.fas/_1f.stats}"
+SWARMS="${FASTA/.fas/_1f.swarms}"
+REPRESENTATIVES="${FASTA/.fas/_1f_representatives.fas}"
+UCHIME="${FASTA/.fas/_1f_representatives.uchime}"
+ASSIGNMENTS="${FASTA/.fas/_1f_representatives.results}"
+QUALITY="coolproject.assembled.qual"
+OTU_TABLE="${FASTA/.fas/.OTU.table}"
+
+python \
+    "${SCRIPT}" \
+    "${REPRESENTATIVES}" \
+    "${STATS}" \
+    "${SWARMS}" \
+    "${UCHIME}" \
+    "${QUALITY}" \
+    "${ASSIGNMENTS}" \
+    S[0-9]*.fas > "${OTU_TABLE}"
+```
+
+Note that you must adapt the expression `S[0-9]*.fas` to your actual sample names. The order of the arguments is **important**, the script is not robust to argument permutations. The `OTU_contingency_table.py` script is copied below:
+```py
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+    Read all fasta files and build a sorted OTU contingency
+    table. Usage: python OTU_contingency_table.py [input files]
+"""
+
+from __future__ import print_function
+
+__author__ = "Frédéric Mahé <frederic.mahe@cirad.fr>"
+__date__ = "2016/03/07"
+__version__ = "$Revision: 5.0"
+
+import os
+import re
+import sys
+import operator
+
+#*****************************************************************************#
+#                                                                             #
+#                                  Functions                                  #
+#                                                                             #
+#*****************************************************************************#
 
 
+def representatives_parse():
+    """
+    Get seed sequences.
+    """
+    separator = ";size="
+    representatives_file = sys.argv[1]
+    representatives = dict()
+    with open(representatives_file, "rU") as representatives_file:
+        for line in representatives_file:
+            if line.startswith(">"):
+                amplicon = line.strip(">;\n").split(separator)[0]
+            else:
+                representatives[amplicon] = line.strip()
+
+    return representatives
+
+
+def stats_parse():
+    """
+    Map OTU seeds and stats.
+    """
+    separator = "\t"
+    stats_file = sys.argv[2]
+    stats = dict()
+    seeds = dict()
+    with open(stats_file, "rU") as stats_file:
+        for line in stats_file:
+            cloud, mass, seed, seed_abundance = line.strip().split(separator)[0:4]
+            stats[seed] = int(mass)
+            seeds[seed] = (int(seed_abundance), int(cloud))
+    # Sort OTUs by decreasing mass
+    sorted_stats = sorted(stats.iteritems(),
+                          key=operator.itemgetter(1, 0))
+    sorted_stats.reverse()
+
+    return stats, sorted_stats, seeds
+
+
+def swarms_parse():
+    """
+    Map OTUs.
+    """
+    separator = "_[0-9]+|;size=[0-9]+;| "  # parsing of abundance annotations
+    swarms_file = sys.argv[3]
+    swarms = dict()
+    with open(swarms_file, "rU") as swarms_file:
+        for line in swarms_file:
+            line = line.strip()
+            amplicons = re.split(separator, line)[0::2]
+            seed = amplicons[0]
+            swarms[seed] = [amplicons]
+
+    return swarms
+
+
+def uchime_parse():
+    """
+    Map OTU's chimera status.
+    """
+    separator = " "
+    uchime_file = sys.argv[4]
+    uchime = dict()
+    with open(uchime_file, "rU") as uchime_file:
+        for line in uchime_file:
+            OTU = line.strip().split("\t")
+            try:
+                seed = OTU[1].split(";")[0]
+            except IndexError:  # deal with partial line (missing seed)
+                continue
+            try:
+                status = OTU[17]
+            except IndexError:  # deal with unfinished chimera detection runs
+                status = "NA"
+            uchime[seed] = status
+
+    return uchime
+
+
+def quality_parse():
+    """
+    List good amplicons.
+    """
+    quality_file = sys.argv[5]
+    quality = dict()
+    with open(quality_file, "rU") as quality_file:
+        for line in quality_file:
+            sha1, qual, length = line.strip().split()
+            quality[sha1] = float(qual) / int(length)
+
+    return quality
+
+
+def stampa_parse():
+    """
+    Map amplicon ids and taxonomic assignments.
+    """
+    separator = "\t"
+    stampa_file = sys.argv[6]
+    stampa = dict()
+    with open(stampa_file, "rU") as stampa_file:
+        for line in stampa_file:
+            amplicon, abundance, identity, taxonomy, references = line.strip().split(separator)
+            stampa[amplicon] = (identity, taxonomy, references)
+
+    return stampa
+
+
+def fasta_parse():
+    """
+    Map amplicon ids, abundances and samples.
+    """
+    separator = ";size="
+    fasta_files = sys.argv[7:]
+    samples = dict()
+    amplicons2samples = dict()
+    for fasta_file in fasta_files:
+        sample = os.path.basename(fasta_file)
+        sample = os.path.splitext(sample)[0]
+        samples[sample] = samples.get(sample, 0) + 1
+        with open(fasta_file, "rU") as fasta_file:
+            for line in fasta_file:
+                if line.startswith(">"):
+                    amplicon, abundance = line.strip(">;\n").split(separator)
+                    abundance = int(abundance)
+                    if amplicon not in amplicons2samples:
+                        amplicons2samples[amplicon] = {sample: abundance}
+                    else:
+                        # deal with duplicated samples
+                        amplicons2samples[amplicon][sample] = amplicons2samples[amplicon].get(sample, 0) + abundance
+    # deal with duplicated samples
+    duplicates = [sample for sample in samples if samples[sample] > 1]
+    if duplicates:
+        print("Warning: some samples are duplicated", file=sys.stderr)
+        print("\n".join(duplicates), file=sys.stderr)
+    samples = sorted(samples.keys())
+
+    return amplicons2samples, samples
+
+
+def print_table(representatives, stats, sorted_stats,
+                swarms, uchime, amplicons2samples,
+                samples, quality, seeds, stampa):
+    """
+    Export results.
+    """
+    # Print table header
+    print("OTU", "total", "cloud",
+          "amplicon", "length", "abundance",
+          "chimera", "spread", "quality",
+          "sequence", "identity", "taxonomy", "references",
+          "\t".join(samples),
+          sep="\t", file=sys.stdout)
+
+    # Print table content
+    i = 1
+    for seed, abundance in sorted_stats:
+        sequence = representatives[seed]
+        occurrences = dict([(sample, 0) for sample in samples])
+        for amplicons in swarms[seed]:
+            for amplicon in amplicons:
+                for sample in samples:
+                    occurrences[sample] += amplicons2samples[amplicon].get(sample, 0)
+        spread = len([occurrences[sample] for sample in samples if occurrences[sample] > 0])
+        sequence_abundance, cloud = seeds[seed]
+
+        # Quality
+        if seed in quality:
+            high_quality = quality[seed]
+        else:
+            high_quality = "NA"
+        
+        # Chimera checking (deal with incomplete cases. Is it useful?)
+        if seed in uchime:
+            chimera_status = uchime[seed]
+        else:
+            chimera_status = "NA"
+
+        # Chimera checking (deal with incomplete cases. Is it useful?)
+        if seed in stampa:
+            identity, taxonomy, references = stampa[seed]
+        else:
+            identity, taxonomy, references = "NA", "NA", "NA"
+
+        # output
+        print(i, abundance, cloud,
+              seed, len(sequence), sequence_abundance,
+              chimera_status, spread, high_quality, sequence,
+              identity, taxonomy, references,
+              "\t".join([str(occurrences[sample]) for sample in samples]),
+              sep="\t", file=sys.stdout)
+        i += 1
+
+    return
+
+
+def main():
+    """
+    Read all fasta files and build a sorted OTU contingency table.
+    """
+    # Parse taxonomic results
+    representatives = representatives_parse()
+
+    # Parse stats
+    stats, sorted_stats, seeds = stats_parse()
+
+    # Parse swarms
+    swarms = swarms_parse()
+
+    # Parse uchime
+    uchime = uchime_parse()
+
+    # Parse quality
+    quality = quality_parse()
+
+    # Parse taxonomic assignment results
+    stampa = stampa_parse()
+    
+    # Parse fasta files
+    amplicons2samples, samples = fasta_parse()
+
+    # Print table header
+    print_table(representatives, stats, sorted_stats, swarms,
+                uchime, amplicons2samples, samples, quality,
+                seeds, stampa)
+
+    return
+
+
+#*****************************************************************************#
+#                                                                             #
+#                                     Body                                    #
+#                                                                             #
+#*****************************************************************************#
+
+if __name__ == '__main__':
+
+    main()
+
+sys.exit(0)
+```
 
 ## Filter the OTU table
 
+Finally, you have an OTU table. So far, we've eliminated reads that we could not merge, reads without tags or primers, very short reads and reads with uncalled bases ("N"). Now is the time to discard OTUs using efficient, but somewhat arbitrary thresholds.
 
+The OTU table starts with the following columns:
+1  OTU (each OTU is numbered)
+2  total (total number of reads in the OTU)
+3  cloud (total number of unique sequences in the OTU)
+4  amplicon (identifier of the OTU representative)
+5  length (length of the OTU representative)
+6  abundance (abundance of the OTU representative)
+7  chimera (is it a chimera? Yes, No, ?)
+8  spread (number of samples where the OTU occurs)
+9  quality (minimum expected error observed for the OTU representative, divided by sequence length)
+10  sequence (sequence of the OTU representative)
+11  identity (maximum similarity of the OTU representative with reference sequences)
+12  taxonomy (taxonomic assignment of the OTU representative)
+13  references (reference sequences closest to the OTU representative)
+
+The rest of the columns represent OTU abundances in each sample. Let's filter our results by taxonomic assignment, OTU size, quality and chimeric status:
+```sh
+TABLE="coolproject_29_samples.OTU.table"
+FILTERED="${TABLE/.table/.filtered.table}"
+MY_FAVORITE_TAXA="pangolin"
+
+head -n 1 "${TABLE}" > "${FILTERED}"
+grep "${MY_FAVORITE_TAXA}" "${TABLE}" | \
+    awk '$7 == "N" && $9 <= 0.0002 && ($2 >= 3 || $8 >= 2)' >> "${FILTERED}"
+```
+The table concentrates a lot of information, so feel free to go crazy with the filtering parameters.
