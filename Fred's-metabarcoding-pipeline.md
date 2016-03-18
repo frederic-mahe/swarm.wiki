@@ -1,3 +1,5 @@
+## From FASTQ files to OTU table using swarm clustering
+
 Welcome! This wiki will present a complete example of metabarcoding pipeline, or at least my version of it.
 
 You can navigate the different steps using the sidebar on the right.
