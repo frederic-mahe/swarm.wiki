@@ -528,19 +528,19 @@ sys.exit(0)
 Finally, you have an OTU table. So far, we've eliminated reads that we could not merge, reads without tags or primers, very short reads and reads with uncalled bases ("N"). Now is the time to discard OTUs using efficient, but somewhat arbitrary thresholds.
 
 The OTU table starts with the following columns:
-1  OTU (each OTU is numbered)
-2  total (total number of reads in the OTU)
-3  cloud (total number of unique sequences in the OTU)
-4  amplicon (identifier of the OTU representative)
-5  length (length of the OTU representative)
-6  abundance (abundance of the OTU representative)
-7  chimera (is it a chimera? Yes, No, ?)
-8  spread (number of samples where the OTU occurs)
-9  quality (minimum expected error observed for the OTU representative, divided by sequence length)
-10  sequence (sequence of the OTU representative)
-11  identity (maximum similarity of the OTU representative with reference sequences)
-12  taxonomy (taxonomic assignment of the OTU representative)
-13  references (reference sequences closest to the OTU representative)
+1.  OTU (each OTU is numbered)
+2.  total (total number of reads in the OTU)
+3.  cloud (total number of unique sequences in the OTU)
+4.  amplicon (identifier of the OTU representative)
+5.  length (length of the OTU representative)
+6.  abundance (abundance of the OTU representative)
+7.  chimera (is it a chimera? Yes, No, ?)
+8.  spread (number of samples where the OTU occurs)
+9.  quality (minimum expected error observed for the OTU representative, divided by sequence length)
+10.  sequence (sequence of the OTU representative)
+11.  identity (maximum similarity of the OTU representative with reference sequences)
+12.  taxonomy (taxonomic assignment of the OTU representative)
+13.  references (reference sequences closest to the OTU representative)
 
 The rest of the columns represent OTU abundances in each sample. Let's filter our results by taxonomic assignment, OTU size, quality and chimeric status:
 ```sh
