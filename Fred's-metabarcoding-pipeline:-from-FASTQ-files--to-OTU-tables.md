@@ -57,6 +57,40 @@ The percentage of assembled pairs is appr. 90%. Good.
 
 # Demultiplexing, primer clipping, sample dereplication and quality extraction
 
+Remember that our assembled fastq files contains data from 29 samples. We are going to separate them, an operation known as demultiplexing. In order to do that, we need a file `tags.list` listing our sample names and tag sequences:
+```
+S04 AGCACTGTAG
+S14 CGAGAGATAC
+S18 TCTACGTAGC
+S20 ACGACTACAG
+S21 CGTAGACTAG
+S22 TACGAGTATG
+S29 ACTGTACAGT
+S32 AGTACGCTAT
+S34 CACGCTACGT
+S35 CAGTAGACGT
+S37 TACACACACT
+S38 TACACGTGAT
+S39 TACAGATCGT
+S41 TAGTGTAGAT
+S44 TCTAGCGACT
+S45 TCTATACTAT
+S46 TGACGTATGT
+S53 AGTCGAGAGA
+S54 AGTGCTACGA
+S55 CGATCGTATA
+S56 CGCAGTACGA
+S59 CGTACTCAGA
+S60 CTACGCTCTA
+S63 TAGTCGCATA
+S68 TCGCTGCGTA
+S69 TCTGACGTCA
+S70 TGAGTCAGTA
+S83 AGTAGTGATC
+S86 ATAGATAGAC
+```
+I chain `cutadapt` commands to select reads containing the tag I am looking for, then I select reads containing the forward primer, and finally reads containing the reverse primer. For each sample, I extract the quality information (after primer clipping), and I produce a dereplicated fasta file (identical sequences are merged).
+ 
 Wow! That script does a lot of things. 
 ```sh
 # Define variables
@@ -69,8 +103,8 @@ MIN_F=$(( ${#PRIMER_F} * 2 / 3 ))  # primer match should be at least 2/3 of prim
 MIN_R=$(( ${#PRIMER_R} * 2 / 3 ))
 
 # Define binaries, temporary files and output files
-CUTADAPT="cutadapt --discard-untrimmed --minimum-length ${MIN_LENGTH}"
-VSEARCH="/scratch/mahe/bin/vsearch/bin/vsearch"
+CUTADAPT="$(which cutadapt) --discard-untrimmed --minimum-length ${MIN_LENGTH}"
+VSEARCH=$(which vsearch)
 INPUT_REVCOMP=$(mktemp)
 TMP_FASTQ=$(mktemp)
 TMP_FASTQ2=$(mktemp)
@@ -83,7 +117,7 @@ QUALITY_FILE="${INPUT/.fastq/.qual}"
              --fastx_revcomp "${INPUT}" \
              --fastqout "${INPUT_REVCOMP}"
 
-sed 's/.fq//' "${TAGS}" | awk '{print "S"$2, $1}' | \
+cat "${TAGS}" | awk '{print "S"$2, $1}' | \
     while read TAG_NAME TAG_SEQ ; do
         LOG="${TAG_NAME}.log"
         FINAL_FASTA="${TAG_NAME}.fas"
@@ -132,3 +166,5 @@ sort -k3,3n -k1,1d -k2,2n "${OUTPUT}" | \
 # Clean
 rm -f "${INPUT_REVCOMP}" "${TMP_FASTQ}" "${TMP_FASTA}" "${TMP_FASTQ2}" "${OUTPUT}"
 ```
+
+Please note that I create a reverse-complement version of the fastq file at the beginning of the script. In the past, I encountered fastq files where half the sequences where reverse-complemented. To avoid loosing data, I systematically search for reads in both directions. Most of the time, it's a waste of time, but I like to be sure.
