@@ -12,7 +12,7 @@ You will also need `python 2.7` (not tested with python 3) and a recent version 
 
 # Environmental study
 
-You will also need metabarcoding data. We are going to work with an Illumina HiSeq dataset of environmental sequences amplified from 29 samples, using the following rRNA 18S primers: FORWARD `5'-CCCTGCCHTTTGTACACAC-3'` and REVERSE `5'-GTAGGTGAACCTGCRGAAGG-3'`. The sequencing company sent us two fastq files: `R1.fq.bz2` and `R2.fq.bz2`.
+You will also need metabarcoding data. We are going to work with an Illumina HiSeq dataset of environmental sequences amplified from 29 samples, using the following rRNA 18S primers: FORWARD `5'-CCCTGCCHTTTGTACACAC-3'` and REVERSE `5'-GTAGGTGAACCTGCRGAAGG-3'`. The sequencing company sent us two fastq files: `R1.fq` and `R2.fq`.
 
 # Merge paired-reads
 
@@ -53,4 +53,82 @@ OUTPUT="coolproject.assembled.fastq"
     --fastq_allowmergestagger \
     --quiet 2>> ${OUTPUT/.fastq/.log}
 ```
+The percentage of assembled pairs is appr. 90%. Good.
 
+# Demultiplexing, primer clipping, sample dereplication and quality extraction
+
+Wow! That script does a lot of things. 
+```sh
+# Define variables
+INPUT="coolproject.assembled.fastq"
+TAGS="tags.list"
+PRIMER_F="CCCTGCCHTTTGTACACAC"
+PRIMER_R="GTAGGTGAACCTGCRGAAGG"
+MIN_LENGTH=32
+MIN_F=$(( ${#PRIMER_F} * 2 / 3 ))  # primer match should be at least 2/3 of primer length
+MIN_R=$(( ${#PRIMER_R} * 2 / 3 ))
+
+# Define binaries, temporary files and output files
+CUTADAPT="cutadapt --discard-untrimmed --minimum-length ${MIN_LENGTH}"
+VSEARCH="/scratch/mahe/bin/vsearch/bin/vsearch"
+INPUT_REVCOMP=$(mktemp)
+TMP_FASTQ=$(mktemp)
+TMP_FASTQ2=$(mktemp)
+TMP_FASTA=$(mktemp)
+OUTPUT=$(mktemp)
+QUALITY_FILE="${INPUT/.fastq/.qual}"
+  
+# Reverse complement fastq file
+"${VSEARCH}" --quiet \
+             --fastx_revcomp "${INPUT}" \
+             --fastqout "${INPUT_REVCOMP}"
+
+sed 's/.fq//' "${TAGS}" | awk '{print "S"$2, $1}' | \
+    while read TAG_NAME TAG_SEQ ; do
+        LOG="${TAG_NAME}.log"
+        FINAL_FASTA="${TAG_NAME}.fas"
+        
+        # Trim tags, forward & reverse primers (search normal and antisens)
+        cat "${INPUT}" "${INPUT_REVCOMP}" | \
+            ${CUTADAPT} -g "${TAG_SEQ}" -O "${#TAG_SEQ}" - 2> "${LOG}" | \
+            ${CUTADAPT} -g "${PRIMER_F}" -O "${MIN_F}" - 2>> "${LOG}" | \
+            ${CUTADAPT} -a "${PRIMER_R}" -O "${MIN_F}" - 2>> "${LOG}" > "${TMP_FASTQ}"
+
+        # Discard erroneous sequences and add expected error rates
+        "${VSEARCH}" \
+            --quiet \
+            --fastq_filter "${TMP_FASTQ}" \
+            --fastq_maxns 0 \
+            --relabel_sha1 \
+            --eeout \
+            --fastqout "${TMP_FASTQ2}" 2>> "${LOG}"
+
+        # Convert fastq to fasta (discard sequences containing Ns)
+        "${VSEARCH}" \
+            --quiet \
+            --fastq_filter "${TMP_FASTQ}" \
+            --fastq_maxns 0 \
+            --fastaout "${TMP_FASTA}" 2>> "${LOG}"
+        
+        # Dereplicate at the study level (vsearch)
+        "${VSEARCH}" \
+            --quiet \
+            --derep_fulllength "${TMP_FASTA}" \
+            --sizeout \
+            --fasta_width 0 \
+            --relabel_sha1 \
+            --output "${FINAL_FASTA}" 2>> "${LOG}"
+
+        # Discard quality lines, extract sha1, expected error rates and read length
+        sed 'n;n;N;d' "${TMP_FASTQ2}" | \
+            awk 'BEGIN {FS = "[;=]"} {if (/^@/) {printf "%s\t%s\t", $1, $3} else {print length($1)}}' | \
+            tr -d "@" >> "${OUTPUT}"
+    done
+
+# Produce the final quality file
+sort -k3,3n -k1,1d -k2,2n "${OUTPUT}" | \
+    uniq --check-chars=40 > "${QUALITY_FILE}"
+
+# Clean
+rm -f "${INPUT_REVCOMP}" "${TMP_FASTQ}" "${TMP_FASTA}" "${TMP_FASTQ2}" "${OUTPUT}"
+```
