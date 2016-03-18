@@ -66,28 +66,7 @@ S20 ACGACTACAG
 S21 CGTAGACTAG
 S22 TACGAGTATG
 S29 ACTGTACAGT
-S32 AGTACGCTAT
-S34 CACGCTACGT
-S35 CAGTAGACGT
-S37 TACACACACT
-S38 TACACGTGAT
-S39 TACAGATCGT
-S41 TAGTGTAGAT
-S44 TCTAGCGACT
-S45 TCTATACTAT
-S46 TGACGTATGT
-S53 AGTCGAGAGA
-S54 AGTGCTACGA
-S55 CGATCGTATA
-S56 CGCAGTACGA
-S59 CGTACTCAGA
-S60 CTACGCTCTA
-S63 TAGTCGCATA
-S68 TCGCTGCGTA
-S69 TCTGACGTCA
-S70 TGAGTCAGTA
-S83 AGTAGTGATC
-S86 ATAGATAGAC
+...
 ```
 I chain `cutadapt` commands to select reads containing the tag I am looking for, then I select reads containing the forward primer, and finally reads containing the reverse primer. For each sample, I extract the quality information (after primer clipping), and I produce a dereplicated fasta file (identical sequences are merged).
  
@@ -117,7 +96,7 @@ QUALITY_FILE="${INPUT/.fastq/.qual}"
              --fastx_revcomp "${INPUT}" \
              --fastqout "${INPUT_REVCOMP}"
 
-cat "${TAGS}" | awk '{print "S"$2, $1}' | \
+cat "${TAGS}" | \
     while read TAG_NAME TAG_SEQ ; do
         LOG="${TAG_NAME}.log"
         FINAL_FASTA="${TAG_NAME}.fas"
@@ -168,3 +147,74 @@ rm -f "${INPUT_REVCOMP}" "${TMP_FASTQ}" "${TMP_FASTA}" "${TMP_FASTQ2}" "${OUTPUT
 ```
 
 Please note that I create a reverse-complement version of the fastq file at the beginning of the script. In the past, I encountered fastq files where half the sequences where reverse-complemented. To avoid loosing data, I systematically search for reads in both directions. Most of the time, it's a waste of time, but I like to be sure.
+
+Warning that script creates large temporary files. You might want to write those files locally (see `mktemp --tmpdir .`) to avoid filling all your `/tmp` partition.
+
+After running that script, we end up with 29 fasta files looking like this:
+```
+>d2ffbe23a59225582bdaee6fa80f6fd9c9e69162;size=12843;
+CGCCCGTCGCTACTACCGATTGAATGGCTTAGTGAGGTCTCCGGATTGACTTTGGCGCACCGGCAACGGCATGCTATTGCTGAGAAGTTGATCAAACTTGGTCATTTAGAGGAAGTAAAAGTCGTAACAAGGTTTCC
+>c0750ac8e18a3a62a5e6d738722da624e08a67a6;size=5236;
+CGCCCGTCGCTACTACCGATTGAATGGCTTAGTGAGACCTCCGGATTGGCTTTGGGGAGTCGGAAACGACACCCTGTCGCTGAGAAGTTGGTCAAACTTGGTCATTTAGAGGAAGTAAAAGTCGTAACAAGGTTTCC
+>e5db261d66098584f72d8d0ad1e95125206cb891;size=4374;
+CGCCCGTCGCTACTACCGATTGAATGGCTTAGTGAGGTCTCCGGATTGGCTTTGGGGAGCCGGCGACGGCACCCTATTGCTGAGAAGCTGATCAAACTTGGTCATTTAGAGGAAGTAAAAGTCGTAACAAGGTTTCC
+>62f623cf85737f7ee9d2709035045c62bc23b136;size=3089;
+CGCCCGTCGCTACTACCGATTGAATGGCTTAGTGAGGCTTTCGGATTGGATTTTGGCAGCTGGCAACAGCAGCTAGAAACTGAAAAGTTATCCAAACTTGGTCATTTAGAGGAAGTAAAAGTCGTAACAAGGTTTCC
+...
+```
+We also obtained a quality file listing the lowest expected error rate observed for each unique sequence, and the length of the sequence (results are sorted by increasing sequence length):
+```
+33175da0b57959bd67b8db19b71d7cd8a9804c5f	0.0025	32
+69fd186e3a43b31f3435d41065f982e573a9afdc	0.0025	32
+c78fe6140524ae1757f7bab10e418f1e9b319d96	0.0025	32
+d68ad93d01c18917e1fd9f746716ca6ecf0e0459	0.0027	32
+e5cb168b1f6cc422278eea9166e7399967d729f7	0.0025	32
+07796137b3acf6ce9ee3f57b89465ef6d72d880d	0.0026	33
+...
+```
+
+# Global dereplication, clustering and chimera detection
+
+```sh
+# kl
+cd /scratch/mahe/projects/Swiss_forests/data2/
+
+VSEARCH="/scratch/mahe/bin/vsearch/bin/vsearch"
+SWARM="/scratch/mahe/bin/swarm/bin/swarm"
+TMP_FASTA=$(mktemp --tmpdir=".")
+FINAL_FASTA="swiss_forests_V9_29_samples.fas"
+
+# Pool sequences
+cat S[0-9][0-9]*.fas > "${TMP_FASTA}"
+
+# Dereplicate (vsearch)
+"${VSEARCH}" --derep_fulllength "${TMP_FASTA}" \
+             --sizein \
+             --sizeout \
+             --fasta_width 0 \
+             --output "${FINAL_FASTA}" > /dev/null
+
+rm -f "${TMP_FASTA}"
+
+# Clustering
+THREADS=16
+TMP_REPRESENTATIVES=$(mktemp --tmpdir=".")
+"${SWARM}" \
+    -d 1 -f -t ${THREADS} -z \
+    -i ${FINAL_FASTA/.fas/_1f.struct} \
+    -s ${FINAL_FASTA/.fas/_1f.stats} \
+    -w ${TMP_REPRESENTATIVES} \
+    -o ${FINAL_FASTA/.fas/_1f.swarms} < ${FINAL_FASTA}
+
+# Sort representatives
+"${VSEARCH}" --fasta_width 0 \
+             --sortbysize ${TMP_REPRESENTATIVES} \
+             --output ${FINAL_FASTA/.fas/_1f_representatives.fas}
+rm ${TMP_REPRESENTATIVES}
+  
+# Chimera checking
+REPRESENTATIVES=${FINAL_FASTA/.fas/_1f_representatives.fas}
+UCHIME=${REPRESENTATIVES/.fas/.uchime}
+"${VSEARCH}" --uchime_denovo "${REPRESENTATIVES}" \
+             --uchimeout "${UCHIME}"
+```
