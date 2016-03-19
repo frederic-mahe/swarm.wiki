@@ -119,7 +119,7 @@ TAGS="tags.list"
 PRIMER_F="CCCTGCCHTTTGTACACAC"
 PRIMER_R="GTAGGTGAACCTGCRGAAGG"
 MIN_LENGTH=32
-MIN_F=$(( ${#PRIMER_F} * 2 / 3 ))  # primer match should be at least 2/3 of primer length
+MIN_F=$(( ${#PRIMER_F} * 2 / 3 ))  # primer match is >= 2/3 of primer length
 MIN_R=$(( ${#PRIMER_R} * 2 / 3 ))
 
 # Define binaries, temporary files and output files
@@ -176,7 +176,7 @@ while read TAG_NAME TAG_SEQ ; do
     sed 'n;n;N;d' "${TMP_FASTQ2}" | \
         awk 'BEGIN {FS = "[;=]"}
              {if (/^@/) {printf "%s\t%s\t", $1, $3} else {print length($1)}}' | \
-             tr -d "@" >> "${OUTPUT}"
+        tr -d "@" >> "${OUTPUT}"
 done < "${TAGS}"
 
 # Produce the final quality file
