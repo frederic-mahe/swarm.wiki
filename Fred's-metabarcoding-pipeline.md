@@ -174,8 +174,9 @@ while read TAG_NAME TAG_SEQ ; do
 
     # Discard quality lines, extract sha1, expected error rates and read length
     sed 'n;n;N;d' "${TMP_FASTQ2}" | \
-        awk 'BEGIN {FS = "[;=]"} {if (/^@/) {printf "%s\t%s\t", $1, $3} else {print length($1)}}' | \
-        tr -d "@" >> "${OUTPUT}"
+        awk 'BEGIN {FS = "[;=]"}
+             {if (/^@/) {printf "%s\t%s\t", $1, $3} else {print length($1)}}' | \
+             tr -d "@" >> "${OUTPUT}"
 done < "${TAGS}"
 
 # Produce the final quality file
@@ -291,7 +292,9 @@ If for some reason, you don't have taxonomic assignment results, you
 can create a fake table like this:
 ```sh
 grep "^>" coolproject_29_samples_1f_representatives.fas | \
-   sed 's/^>// ; s/;size=/\t/ ; s/;$/\t100.0\tNA\tNA/' > coolproject_29_samples_1f_representatives.results
+    sed 's/^>//
+         s/;size=/\t/
+         s/;$/\t100.0\tNA\tNA/' > coolproject_29_samples_1f_representatives.results
 ```
 
 ## Build the OTU table
