@@ -632,8 +632,10 @@ grep "${MY_FAVORITE_TAXA}" "${TABLE}" | \
     
 The table concentrates a lot of information, so feel free to go crazy
 with the filtering parameters. From there, I usually load the table in
-`R` and use `vegan` or other packages to analyze my results.
+`R` and use `vegan` or other packages to analyze my results. If need
+be, it should be easy to write a script to convert the OTU table into
+the [biom format](http://biom-format.org/index.html) used by Qiime.
 
-That's it. This is how I prepare metabarcoding data with vsearch,
-cutadapt and swarm. Again, feel free to comment or email me if the
+That's it. This is how I prepare metabarcoding data with `vsearch`,
+`cutadapt` and `swarm`. Again, feel free to comment or email me if the
 above steps are too cursory.
