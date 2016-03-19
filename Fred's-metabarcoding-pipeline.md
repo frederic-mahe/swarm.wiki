@@ -1,26 +1,50 @@
 ## From FASTQ files to OTU table with swarm
 
-Welcome! This wiki will present a complete example of metabarcoding pipeline, or at least my version of it.
+Welcome! This wiki will present a complete example of metabarcoding
+pipeline, or at least my version of it.
 
 You can navigate the different steps using the sidebar on the right.
 
-Please feel free to comment or to contact me to discuss the different steps of the pipeline. Sequencing technologies change rapidly and the metabarcoding community is still far from having established a set of good practices for OTU picking. We should definitively have an open discussion about it.
+Please feel free to comment or to contact me to discuss the different
+steps of the pipeline. Sequencing technologies change rapidly and the
+metabarcoding community is still far from having established a set of
+good practices for OTU picking. We should definitively have an open
+discussion about it.
 
-I intend to keep that page in sync with my own work, and to update it when new software versions or new publications rock the metabarcoding world. For example future `vsearch` improvements (e.g., [the ability to read from pipes](https://github.com/torognes/vsearch/issues/39)) might simplify the pipeline by eliminating the need for temporary files.
+I intend to keep that page in sync with my own work, and to update it
+when new software versions or new publications rock the metabarcoding
+world. For example future `vsearch` improvements (e.g.,
+[the ability to read from pipes](https://github.com/torognes/vsearch/issues/39))
+might simplify the pipeline by eliminating the need for temporary
+files.
 
 ## Requirements and dependencies
 
-You will need to install [vsearch](https://github.com/torognes/vsearch), [cutadapt](https://github.com/marcelm/cutadapt/) and [swarm](https://github.com/torognes/swarm).
+You will need to install
+[vsearch](https://github.com/torognes/vsearch),
+[cutadapt](https://github.com/marcelm/cutadapt/) and
+[swarm](https://github.com/torognes/swarm).
 
-You will also need `python 2.7` (not tested with python 3) and a recent version of `bash`. MacOS users beware, Apple's Terminal provides an old version of `bash` (version 3). I'll try not to use `bash` version 4 specific code, but I might accidentally do it.
+You will also need `python 2.7` (not tested with python 3) and a
+recent version of `bash`. MacOS users beware, Apple's Terminal
+provides an old version of `bash` (version 3). I'll try not to use
+`bash` version 4 specific code, but I might accidentally do it.
 
 ## Environmental study
 
-You will also need metabarcoding data. We are going to work with an Illumina HiSeq dataset of environmental sequences amplified from 29 samples, using the following rRNA 18S primers: FORWARD `5'-CCCTGCCHTTTGTACACAC-3'` and REVERSE `5'-GTAGGTGAACCTGCRGAAGG-3'`. The sequencing company sent us two fastq files: `R1.fq` and `R2.fq`.
+You will also need metabarcoding data. We are going to work with an
+Illumina HiSeq dataset of environmental sequences amplified from 29
+samples, using the following rRNA 18S primers: FORWARD
+`5'-CCCTGCCHTTTGTACACAC-3'` and REVERSE
+`5'-GTAGGTGAACCTGCRGAAGG-3'`. The sequencing company sent us two fastq
+files: `R1.fq` and `R2.fq`.
 
 ## Merge paired-reads
 
-The very first step is to check the [encoding of the fastq files](https://en.wikipedia.org/wiki/FASTQ_format#Encoding) with `vsearch`:
+The very first step is to check the
+[encoding of the fastq files](https://en.wikipedia.org/wiki/FASTQ_format#Encoding)
+with `vsearch`:
+
 ```sh
 VSEARCH=$(which vsearch)
 FORWARD="R1.fq"
@@ -30,6 +54,7 @@ OUTPUT="coolproject.assembled.fastq"
 "${VSEARCH}" \
     --fastq_chars ${FORWARD} 2> ${OUTPUT/.fastq/.log}
 ```
+
 ```
 Reading fastq file 100%  
 Read 15466354 sequences.
@@ -38,7 +63,9 @@ Guess: -fastq_qmin 2 -fastq_qmax 41 -fastq_ascii 33
 Guess: Illumina 1.8+ format (phred+33)
 ...
 ```
-Now we know how quality is encoded (offset of 33), we can merge paired-reads (R1 and R2). Here is how to do it with `vsearch`:
+
+Now we know how quality is encoded (offset of 33), we can merge
+paired-reads (R1 and R2). Here is how to do it with `vsearch`:
 
 ```sh
 VSEARCH=$(which vsearch)
@@ -61,7 +88,11 @@ The percentage of assembled pairs is appr. 90%. Good.
 
 ## Demultiplexing, primer clipping, sample dereplication and quality extraction
 
-Remember that our assembled fastq files contains data from 29 samples. We are going to separate them, an operation known as demultiplexing. In order to do that, we need a file `tags.list` listing our sample names and tag sequences:
+Remember that our assembled fastq files contains data from 29
+samples. We are going to separate them, an operation known as
+demultiplexing. In order to do that, we need a file `tags.list`
+listing our sample names and tag sequences:
+
 ```
 S04 AGCACTGTAG
 S14 CGAGAGATAC
@@ -72,9 +103,15 @@ S22 TACGAGTATG
 S29 ACTGTACAGT
 ...
 ```
-I chain `cutadapt` commands to select reads containing the tag I am looking for, then I select reads containing the forward primer, and finally reads containing the reverse primer. For each sample, I extract the quality information (after primer clipping), and I produce a dereplicated fasta file (identical sequences are merged).
+
+I chain `cutadapt` commands to select reads containing the tag I am
+looking for, then I select reads containing the forward primer, and
+finally reads containing the reverse primer. For each sample, I
+extract the quality information (after primer clipping), and I produce
+a dereplicated fasta file (identical sequences are merged).
  
 Wow! That script does a lot of things. 
+
 ```sh
 # Define variables
 INPUT="coolproject.assembled.fastq"
@@ -100,47 +137,46 @@ QUALITY_FILE="${INPUT/.fastq/.qual}"
              --fastx_revcomp "${INPUT}" \
              --fastqout "${INPUT_REVCOMP}"
 
-cat "${TAGS}" | \
-    while read TAG_NAME TAG_SEQ ; do
-        LOG="${TAG_NAME}.log"
-        FINAL_FASTA="${TAG_NAME}.fas"
-        
-        # Trim tags, forward & reverse primers (search normal and antisens)
-        cat "${INPUT}" "${INPUT_REVCOMP}" | \
-            ${CUTADAPT} -g "${TAG_SEQ}" -O "${#TAG_SEQ}" - 2> "${LOG}" | \
-            ${CUTADAPT} -g "${PRIMER_F}" -O "${MIN_F}" - 2>> "${LOG}" | \
-            ${CUTADAPT} -a "${PRIMER_R}" -O "${MIN_F}" - 2>> "${LOG}" > "${TMP_FASTQ}"
+while read TAG_NAME TAG_SEQ ; do
+    LOG="${TAG_NAME}.log"
+    FINAL_FASTA="${TAG_NAME}.fas"
+    
+    # Trim tags, forward & reverse primers (search normal and antisens)
+    cat "${INPUT}" "${INPUT_REVCOMP}" | \
+        ${CUTADAPT} -g "${TAG_SEQ}" -O "${#TAG_SEQ}" - 2> "${LOG}" | \
+        ${CUTADAPT} -g "${PRIMER_F}" -O "${MIN_F}" - 2>> "${LOG}" | \
+        ${CUTADAPT} -a "${PRIMER_R}" -O "${MIN_F}" - 2>> "${LOG}" > "${TMP_FASTQ}"
 
-        # Discard erroneous sequences and add expected error rates
-        "${VSEARCH}" \
-            --quiet \
-            --fastq_filter "${TMP_FASTQ}" \
-            --fastq_maxns 0 \
-            --relabel_sha1 \
-            --eeout \
-            --fastqout "${TMP_FASTQ2}" 2>> "${LOG}"
+    # Discard erroneous sequences and add expected error rates
+    "${VSEARCH}" \
+        --quiet \
+        --fastq_filter "${TMP_FASTQ}" \
+        --fastq_maxns 0 \
+        --relabel_sha1 \
+        --eeout \
+        --fastqout "${TMP_FASTQ2}" 2>> "${LOG}"
 
-        # Convert fastq to fasta (discard sequences containing Ns)
-        "${VSEARCH}" \
-            --quiet \
-            --fastq_filter "${TMP_FASTQ}" \
-            --fastq_maxns 0 \
-            --fastaout "${TMP_FASTA}" 2>> "${LOG}"
-        
-        # Dereplicate at the study level (vsearch)
-        "${VSEARCH}" \
-            --quiet \
-            --derep_fulllength "${TMP_FASTA}" \
-            --sizeout \
-            --fasta_width 0 \
-            --relabel_sha1 \
-            --output "${FINAL_FASTA}" 2>> "${LOG}"
+    # Convert fastq to fasta (discard sequences containing Ns)
+    "${VSEARCH}" \
+        --quiet \
+        --fastq_filter "${TMP_FASTQ}" \
+        --fastq_maxns 0 \
+        --fastaout "${TMP_FASTA}" 2>> "${LOG}"
+    
+    # Dereplicate at the study level (vsearch)
+    "${VSEARCH}" \
+        --quiet \
+        --derep_fulllength "${TMP_FASTA}" \
+        --sizeout \
+        --fasta_width 0 \
+        --relabel_sha1 \
+        --output "${FINAL_FASTA}" 2>> "${LOG}"
 
-        # Discard quality lines, extract sha1, expected error rates and read length
-        sed 'n;n;N;d' "${TMP_FASTQ2}" | \
-            awk 'BEGIN {FS = "[;=]"} {if (/^@/) {printf "%s\t%s\t", $1, $3} else {print length($1)}}' | \
-            tr -d "@" >> "${OUTPUT}"
-    done
+    # Discard quality lines, extract sha1, expected error rates and read length
+    sed 'n;n;N;d' "${TMP_FASTQ2}" | \
+        awk 'BEGIN {FS = "[;=]"} {if (/^@/) {printf "%s\t%s\t", $1, $3} else {print length($1)}}' | \
+        tr -d "@" >> "${OUTPUT}"
+done < "${TAGS}"
 
 # Produce the final quality file
 sort -k3,3n -k1,1d -k2,2n "${OUTPUT}" | \
@@ -150,9 +186,16 @@ sort -k3,3n -k1,1d -k2,2n "${OUTPUT}" | \
 rm -f "${INPUT_REVCOMP}" "${TMP_FASTQ}" "${TMP_FASTA}" "${TMP_FASTQ2}" "${OUTPUT}"
 ```
 
-Please note that I create a reverse-complement version of the fastq file at the beginning of the script. In the past, I encountered fastq files where half the sequences where reverse-complemented. To avoid loosing data, I systematically search for reads in both directions. Most of the time, it's a waste of time, but I like to be sure.
+Please note that I create a reverse-complement version of the fastq
+file at the beginning of the script. In the past, I encountered fastq
+files where half the sequences where reverse-complemented. To avoid
+loosing data, I systematically search for reads in both
+directions. Most of the time, it's a waste of time, but I like to be
+sure.
 
-Warning that script creates large temporary files. You might want to write those files locally (see `mktemp --tmpdir .`) to avoid filling all your `/tmp` partition.
+Warning that script creates large temporary files. You might want to
+write those files locally (see `mktemp --tmpdir .`) to avoid filling
+all your `/tmp` partition.
 
 After running that script, we end up with 29 fasta files looking like this:
 ```
@@ -166,7 +209,11 @@ CGCCCGTCGCTACTACCGATTGAATGGCTTAGTGAGGTCTCCGGATTGGCTTTGGGGAGCCGGCGACGGCACCCTATTGC
 CGCCCGTCGCTACTACCGATTGAATGGCTTAGTGAGGCTTTCGGATTGGATTTTGGCAGCTGGCAACAGCAGCTAGAAACTGAAAAGTTATCCAAACTTGGTCATTTAGAGGAAGTAAAAGTCGTAACAAGGTTTCC
 ...
 ```
-We also obtained a quality file listing the lowest expected error rate observed for each unique sequence, and the length of the sequence (results are sorted by increasing sequence length):
+
+We also obtained a quality file listing the lowest expected error rate
+observed for each unique sequence, and the length of the sequence
+(results are sorted by increasing sequence length):
+
 ```
 33175da0b57959bd67b8db19b71d7cd8a9804c5f	0.0025	32
 69fd186e3a43b31f3435d41065f982e573a9afdc	0.0025	32
@@ -179,7 +226,10 @@ e5cb168b1f6cc422278eea9166e7399967d729f7	0.0025	32
 
 ## Global dereplication, clustering and chimera detection
 
-We pool the 29 fasta files (one per sample) and we dereplicate the sequences with `vsearch`. The dereplicated dataset is clusterized by `swarm`, and the OTU representatives are passed to `vsearch` to detect chimeras.
+We pool the 29 fasta files (one per sample) and we dereplicate the
+sequences with `vsearch`. The dereplicated dataset is clusterized by
+`swarm`, and the OTU representatives are passed to `vsearch` to detect
+chimeras.
 
 ```sh
 VSEARCH=$(which vsearch)
@@ -222,13 +272,23 @@ UCHIME=${REPRESENTATIVES/.fas/.uchime}
              --uchimeout "${UCHIME}"
 ```
 
-At that point, the files obtained can be used to build an OTU table. One piece is missing though, the taxonomic assignment of our environmental sequences.
+At that point, the files obtained can be used to build an OTU
+table. One piece is missing though, the taxonomic assignment of our
+environmental sequences.
 
 ## Taxonomic assignment
 
-To get the most of your metabarcoding data, it is recommended to assign your sequences to a taxa. If you have a set of reference sequences for your marker, you can perform a sort-of *in silico* PCR to extract reference fragments. You can use cutadapt and your forward and reverse primers to trim the reference sequences. Once the reference dataset is ready, you can use vsearch and a python script to produce a last-common ancestor assignment table. The whole procedure is described [here](https://github.com/frederic-mahe/stampa).
+To get the most of your metabarcoding data, it is recommended to
+assign your sequences to a taxa. If you have a set of reference
+sequences for your marker, you can perform a sort-of *in silico* PCR
+to extract reference fragments. You can use cutadapt and your forward
+and reverse primers to trim the reference sequences. Once the
+reference dataset is ready, you can use vsearch and a python script to
+produce a last-common ancestor assignment table. The whole procedure
+is described [here](https://github.com/frederic-mahe/stampa).
 
-If for some reason, you don't have taxonomic assignment results, you can create a fake table like this:
+If for some reason, you don't have taxonomic assignment results, you
+can create a fake table like this:
 ```sh
 grep "^>" coolproject_29_samples_1f_representatives.fas | \
    sed 's/^>// ; s/;size=/\t/ ; s/;$/\t100.0\tNA\tNA/' > coolproject_29_samples_1f_representatives.results
@@ -236,7 +296,9 @@ grep "^>" coolproject_29_samples_1f_representatives.fas | \
 
 ## Build the OTU table
 
-Now, we can merge the taxonomic assignment results, the clustering results, the quality values, the chimera detection results and the OTU occurrences in each samples. The output will be a big table:
+Now, we can merge the taxonomic assignment results, the clustering
+results, the quality values, the chimera detection results and the OTU
+occurrences in each samples. The output will be a big table:
 ```sh
 FASTA="coolproject_29_samples.fas"
 SCRIPT="OTU_contingency_table.py"
@@ -259,7 +321,10 @@ python \
     S[0-9]*.fas > "${OTU_TABLE}"
 ```
 
-Note that you must adapt the expression `S[0-9]*.fas` to your actual sample names. The order of the arguments is **important**, the script is not robust to argument permutations. The `OTU_contingency_table.py` script is copied below:
+Note that you must adapt the expression `S[0-9]*.fas` to your actual
+sample names. The order of the arguments is **important**, the script
+is not robust to argument permutations. The `OTU_contingency_table.py`
+script is copied below:
 ```py
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
@@ -529,7 +594,10 @@ sys.exit(0)
 
 ## Filter the OTU table
 
-Finally, you have an OTU table. So far, we've eliminated reads that we could not merge, reads without tags or primers, very short reads and reads with uncalled bases ("N"). Now is the time to discard OTUs using efficient, but somewhat arbitrary thresholds.
+Finally, you have an OTU table. So far, we've eliminated reads that we
+could not merge, reads without tags or primers, very short reads and
+reads with uncalled bases ("N"). Now is the time to discard OTUs using
+efficient, but somewhat arbitrary thresholds.
 
 The OTU table starts with the following columns:
 * 1.  OTU (each OTU is numbered)
@@ -546,7 +614,9 @@ The OTU table starts with the following columns:
 * 12.  taxonomy (taxonomic assignment of the OTU representative)
 * 13.  references (reference sequences closest to the OTU representative)
 
-The rest of the columns represent OTU abundances in each sample. Let's filter our results by taxonomic assignment, OTU size or spread, quality and chimeric status:
+The rest of the columns represent OTU abundances in our 29
+samples. Let's filter our results by taxonomic assignment, OTU size or
+spread, quality and chimeric status:
 ```sh
 TABLE="coolproject_29_samples.OTU.table"
 FILTERED="${TABLE/.table/.filtered.table}"
@@ -556,6 +626,11 @@ head -n 1 "${TABLE}" > "${FILTERED}"
 grep "${MY_FAVORITE_TAXA}" "${TABLE}" | \
     awk '$7 == "N" && $9 <= 0.0002 && ($2 >= 3 || $8 >= 2)' >> "${FILTERED}"
 ```
-The table concentrates a lot of information, so feel free to go crazy with the filtering parameters. From there, I usually load the table in `R` and use `vegan` or other packages to analyze my results.
+    
+The table concentrates a lot of information, so feel free to go crazy
+with the filtering parameters. From there, I usually load the table in
+`R` and use `vegan` or other packages to analyze my results.
 
-That's it. This is how I prepare metabarcoding data with vsearch, cutadapt and swarm. Again, feel free to comment or email me if the above steps are too cursory.
+That's it. This is how I prepare metabarcoding data with vsearch,
+cutadapt and swarm. Again, feel free to comment or email me if the
+above steps are too cursory.
