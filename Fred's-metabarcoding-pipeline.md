@@ -5,6 +5,14 @@ pipeline, or at least my version of it.
 
 You can navigate the different steps using the sidebar on the right.
 
+An important characteristic of my pipeline is that the main filtering
+step, including quality filtering, is performed **after**
+clustering. Swarm scales very well and there is no need to try to
+eliminate reads upstream to speed up the clustering step. Instead, my
+pipeline tries to preserve as much information as possible, as long as
+possible. It is only when producing the final OTU table that harsh
+filters are applied.
+
 Please feel free to comment or to contact me to discuss the different
 steps of the pipeline. Sequencing technologies change rapidly and the
 metabarcoding community is still far from having established a set of
