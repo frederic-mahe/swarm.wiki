@@ -43,9 +43,10 @@ provides an old version of `bash` (version 3). I'll try not to use
 You will also need metabarcoding data. We are going to work with an
 Illumina HiSeq dataset of environmental sequences amplified from 29
 samples, using the following rRNA 18S primers: FORWARD
-`5'-CCCTGCCHTTTGTACACAC-3'` and REVERSE
-`5'-GTAGGTGAACCTGCRGAAGG-3'`. The sequencing company sent us two fastq
-files: `R1.fq` and `R2.fq`.
+`5'-CCCTGCCHTTTGTACACAC-3'` and REVERSE `5'-CCTTCYGCAGGTTCACCTAC-3'`
+(to add to the confusion, we are going to search for the
+reverse-complement of the REVERSE primer: `GTAGGTGAACCTGCRGAAGG`). The
+sequencing company sent us two fastq files: `R1.fq` and `R2.fq`.
 
 ## Merge paired-reads
 
@@ -206,7 +207,38 @@ Warning that script creates large temporary files. You might want to
 write those files locally (see `mktemp --tmpdir .`) to avoid filling
 all your `/tmp` partition.
 
+As suggested by Tobias Guldberg Frøslev, if you have tags on both end
+of your reads, you need to add a third column to the file `tags.list`
+with the reverse-complemented version of your sequence tags. In the
+example below, the forward and reverse tags are the same:
+
+```
+S001	AACCGA	TCGGTT
+S002	CCGGAA	TTCCGG
+S003	AGTGTT	AACACT
+S004	CCGCTG	CAGCGG
+S005	AACGCG	CGCGTT
+...
+```
+
+The main script needs to be modified to read that third column and run
+cutadapt another time to trim the reverse tag:
+
+```
+while read TAG_NAME TAG_SEQ RTAG_SEQ; do
+    LOG="${TAG_NAME}.log"
+    FINAL_FASTA="${TAG_NAME}.fas"
+
+    # Trim tags, forward & reverse primers (search normal and antisens)
+    cat "${INPUT}" "${INPUT_REVCOMP}" | \
+        ${CUTADAPT} -g "${TAG_SEQ}" -O "${#TAG_SEQ}" - 2> "${LOG}" | \
+        ${CUTADAPT} -g "${PRIMER_F}" -O "${MIN_F}" - 2>> "${LOG}" | \
+        ${CUTADAPT} -a "${RTAG_SEQ}" -O "${#RTAG_SEQ}" - 2>> "${LOG}" | \
+        ${CUTADAPT} -a "${PRIMER_R}" -O "${MIN_F}" - 2>> "${LOG}" > "${TMP_FASTQ}"
+```
+
 After running that script, we end up with 29 fasta files looking like this:
+
 ```
 >d2ffbe23a59225582bdaee6fa80f6fd9c9e69162;size=12843;
 CGCCCGTCGCTACTACCGATTGAATGGCTTAGTGAGGTCTCCGGATTGACTTTGGCGCACCGGCAACGGCATGCTATTGCTGAGAAGTTGATCAAACTTGGTCATTTAGAGGAAGTAAAAGTCGTAACAAGGTTTCC
