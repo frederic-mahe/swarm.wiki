@@ -154,7 +154,7 @@ while read TAG_NAME TAG_SEQ ; do
     cat "${INPUT}" "${INPUT_REVCOMP}" | \
         ${CUTADAPT} -g "${TAG_SEQ}" -O "${#TAG_SEQ}" - 2> "${LOG}" | \
         ${CUTADAPT} -g "${PRIMER_F}" -O "${MIN_F}" - 2>> "${LOG}" | \
-        ${CUTADAPT} -a "${PRIMER_R}" -O "${MIN_F}" - 2>> "${LOG}" > "${TMP_FASTQ}"
+        ${CUTADAPT} -a "${PRIMER_R}" -O "${MIN_R}" - 2>> "${LOG}" > "${TMP_FASTQ}"
 
     # Discard erroneous sequences and add expected error rates
     "${VSEARCH}" \
