@@ -56,7 +56,7 @@ with `vsearch`:
 
 ```sh
 VSEARCH=$(which vsearch)
-FORWARD="R1.fq"
+FORWARD="R1.fq"  # --fastq_chars requires uncompressed fastq files
 OUTPUT="coolproject.assembled.fastq"
 
 # Check quality encoding (33 or 64?)
@@ -80,14 +80,15 @@ paired-reads (R1 and R2). Here is how to do it with `vsearch`:
 VSEARCH=$(which vsearch)
 THREADS=4
 ENCODING=33
-FORWARD="R1.fq.bz2"
+FORWARD="R1.fq.bz2"  # bz2, gz and uncompressed fastq files are allowed
+REVERSE="R2.fq.bz2"
 OUTPUT="coolproject.assembled.fastq"
 
 # Merge read pairs
 "${VSEARCH}" \
     --threads ${THREADS} \
     --fastq_mergepairs ${FORWARD} \
-    --reverse ${FORWARD/R1/R2} \
+    --reverse ${REVERSE} \
     --fastq_ascii ${ENCODING} \
     --fastqout ${OUTPUT} \
     --fastq_allowmergestagger \
