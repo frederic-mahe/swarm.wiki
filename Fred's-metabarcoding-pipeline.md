@@ -1,7 +1,11 @@
 ## From FASTQ files to OTU table with swarm
 
-Welcome! This wiki will present a complete example of metabarcoding
-pipeline, or at least my version of it.
+Welcome!
+
+This wiki will present a complete example of metabarcoding pipeline,
+or at least my version of it. The pipeline is written in bash v4
+(release in Feb. 2009), and it will not work with older
+versions. Please check your bash version number with `bash --version`.
 
 You can navigate the different steps using the sidebar on the right.
 
