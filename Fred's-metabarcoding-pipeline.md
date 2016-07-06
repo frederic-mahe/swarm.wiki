@@ -674,12 +674,14 @@ head -n 1 "${TABLE}" > "${FILTERED}"
 grep "${MY_FAVORITE_TAXA}" "${TABLE}" | \
     awk '$7 == "N" && $9 <= 0.0002 && ($2 >= 3 || $8 >= 2)' >> "${FILTERED}"
 ```
-    
+
 The table concentrates a lot of information, so feel free to go crazy
-with the filtering parameters. From there, I usually load the table in
-`R` and use `vegan` or other packages to analyze my results. If need
-be, it should be easy to write a script to convert the OTU table into
-the [biom format](http://biom-format.org/index.html) used by Qiime.
+with the filtering parameters (minimum-maximum sequence length,
+mandatory presence in replicates, taxonomic assignment, etc.). From
+there, I usually load the table in `R` and use `vegan` or other
+packages to analyze my results. If need be, it should be easy to write
+a script to convert the OTU table into the
+[biom format](http://biom-format.org/index.html) used by Qiime.
 
 That's it. This is how I prepare metabarcoding data with `vsearch`,
 `cutadapt` and `swarm`. Again, feel free to comment or email me if the
