@@ -229,7 +229,7 @@ S005	AACGCG	CGCGTT
 The main script needs to be modified to read that third column and run
 cutadapt another time to trim the reverse tag:
 
-```
+```sh
 while read TAG_NAME TAG_SEQ RTAG_SEQ; do
     LOG="${TAG_NAME}.log"
     FINAL_FASTA="${TAG_NAME}.fas"
