@@ -161,7 +161,7 @@ while read TAG_NAME TAG_SEQ ; do
         ${CUTADAPT} -g "${PRIMER_F}" -O "${MIN_F}" - 2>> "${LOG}" | \
         ${CUTADAPT} -a "${PRIMER_R}" -O "${MIN_R}" - 2>> "${LOG}" > "${TMP_FASTQ}"
 
-    # Discard erroneous sequences and add expected error rates
+    # Discard sequences containing Ns, add expected error rates
     "${VSEARCH}" \
         --quiet \
         --fastq_filter "${TMP_FASTQ}" \
@@ -170,14 +170,14 @@ while read TAG_NAME TAG_SEQ ; do
         --eeout \
         --fastqout "${TMP_FASTQ2}" 2>> "${LOG}"
 
-    # Convert fastq to fasta (discard sequences containing Ns)
+    # Discard sequences containing Ns, convert to fasta
     "${VSEARCH}" \
         --quiet \
         --fastq_filter "${TMP_FASTQ}" \
         --fastq_maxns 0 \
         --fastaout "${TMP_FASTA}" 2>> "${LOG}"
     
-    # Dereplicate at the study level (vsearch)
+    # Dereplicate at the study level
     "${VSEARCH}" \
         --quiet \
         --derep_fulllength "${TMP_FASTA}" \
@@ -186,7 +186,7 @@ while read TAG_NAME TAG_SEQ ; do
         --relabel_sha1 \
         --output "${FINAL_FASTA}" 2>> "${LOG}"
 
-    # Discard quality lines, extract sha1, expected error rates and read length
+    # Discard quality lines, extract hash, expected error rates and read length
     sed 'n;n;N;d' "${TMP_FASTQ2}" | \
         awk 'BEGIN {FS = "[;=]"}
              {if (/^@/) {printf "%s\t%s\t", $1, $3} else {print length($1)}}' | \
