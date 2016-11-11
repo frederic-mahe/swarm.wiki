@@ -333,7 +333,7 @@ reference dataset is ready, you can use vsearch and a python script to
 produce a last-common ancestor assignment table. The whole procedure
 is described [here](https://github.com/frederic-mahe/stampa).
 
-If for some reason, you don't have taxonomic assignment results, you
+If for some reason, you don't need taxonomic assignment results, you
 can create a fake table like this:
 ```sh
 grep "^>" coolproject_29_samples_1f_representatives.fas | \
