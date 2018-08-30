@@ -441,7 +441,7 @@ def swarms_parse():
     """
     Map OTUs.
     """
-    separator = "_[0-9]+|;size=[0-9]+;| "  # parsing of abundance annotations
+    separator = "_[0-9]+|;size=[0-9]+;?| "  # parsing of abundance annotations
     swarms_file = sys.argv[3]
     swarms = dict()
     with open(swarms_file, "rU") as swarms_file:
