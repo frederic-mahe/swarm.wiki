@@ -60,7 +60,7 @@ with `vsearch`:
 
 ```sh
 VSEARCH=$(which vsearch)
-FORWARD="R1.fq"  # --fastq_chars requires uncompressed fastq files
+FORWARD="R1.fq"
 OUTPUT="coolproject.assembled.fastq"
 
 # Check quality encoding (33 or 64?)
